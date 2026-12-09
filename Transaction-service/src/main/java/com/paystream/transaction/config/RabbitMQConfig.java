@@ -25,6 +25,12 @@ public class RabbitMQConfig {
 
 	public static final String FRAUD_CHECK_COMPLETED_ROUTING_KEY = "fraud.check.completed";
 
+	public static final String LEDGER_EXCHANGE = "paystream.ledger.exchange";
+
+	public static final String LEDGER_UPDATED_QUEUE = "transaction.ledger.updated.queue";
+
+	public static final String LEDGER_UPDATED_ROUTING_KEY = "ledger.updated";
+
 	@Bean
 	public DirectExchange transactionExchange() {
 		return new DirectExchange(TRANSACTION_EXCHANGE, true, false);
@@ -72,6 +78,22 @@ public class RabbitMQConfig {
 	@Bean
 	public RabbitAdmin rabbitAdmin(ConnectionFactory connectionFactory) {
 		return new RabbitAdmin(connectionFactory);
+	}
+
+	@Bean
+	public DirectExchange ledgerExchange() {
+		return new DirectExchange(LEDGER_EXCHANGE, true, false);
+	}
+
+	@Bean
+	public Queue ledgerUpdatedQueue() {
+		return new Queue(LEDGER_UPDATED_QUEUE, true);
+	}
+
+	@Bean
+	public Binding ledgerUpdatedBinding(Queue ledgerUpdatedQueue, DirectExchange ledgerExchange) {
+
+		return BindingBuilder.bind(ledgerUpdatedQueue).to(ledgerExchange).with(LEDGER_UPDATED_ROUTING_KEY);
 	}
 
 }

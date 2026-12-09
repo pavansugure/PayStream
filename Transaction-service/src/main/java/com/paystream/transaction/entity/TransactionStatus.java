@@ -2,17 +2,20 @@ package com.paystream.transaction.entity;
 
 /**
  * Represents the lifecycle state of a payment transaction.
- *
- * The status will evolve as the transaction moves through
- * fraud detection and subsequent payment processing.
  */
 public enum TransactionStatus {
 
     INITIATED,
+
     FRAUD_CHECK_PENDING,
-    APPROVED,
+
+    // Fraud approved; waiting for ledger processing.
+    LEDGER_PENDING,
+
+    // Final payment outcomes.
+    COMPLETED,
     DECLINED,
     MANUAL_REVIEW,
-    COMPLETED,
+    INSUFFICIENT_FUNDS,
     FAILED
 }

@@ -17,6 +17,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import com.paystream.transaction.messaging.FraudCheckCompletedEventPublisher;
 import com.paystream.transaction.event.FraudCheckCompletedEvent;
+import com.paystream.transaction.event.LedgerUpdatedEvent;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Objects;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -101,15 +104,10 @@ public class TransactionServiceImpl implements TransactionService {
 	}
 
 	private TransactionStatus mapFraudDecision(String decision) {
-
 		return switch (decision) {
-
-		case "APPROVED" -> TransactionStatus.APPROVED;
-
+		case "APPROVED" -> TransactionStatus.LEDGER_PENDING;
 		case "DECLINED" -> TransactionStatus.DECLINED;
-
 		case "MANUAL_REVIEW" -> TransactionStatus.MANUAL_REVIEW;
-
 		default -> throw new IllegalStateException("Unknown fraud decision: " + decision);
 		};
 	}
@@ -147,5 +145,46 @@ public class TransactionServiceImpl implements TransactionService {
 		return new TransactionResponse(transaction.getTransactionReference(), transaction.getCustomerId(),
 				transaction.getMerchantId(), transaction.getAmount(), transaction.getCurrency(),
 				transaction.getStatus(), transaction.getCreatedAt());
+	}
+
+	@Override
+	@Transactional
+	public void processLedgerResult(LedgerUpdatedEvent event) {
+
+		Transaction transaction = transactionRepository.findByTransactionReference(event.transactionReference())
+				.orElseThrow(
+						() -> new IllegalArgumentException("Transaction not found: " + event.transactionReference()));
+
+		// Validate that the event belongs to this transaction.
+		boolean eventMatches = Objects.equals(transaction.getCustomerId(), event.customerId())
+				&& Objects.equals(transaction.getMerchantId(), event.merchantId()) && event.amount() != null
+				&& transaction.getAmount().compareTo(event.amount()) == 0 && transaction.getCurrency() != null
+				&& event.currency() != null && transaction.getCurrency().equalsIgnoreCase(event.currency());
+
+		if (!eventMatches) {
+			throw new IllegalArgumentException(
+					"Ledger event details do not match transaction: " + event.transactionReference());
+		}
+
+		// Only LEDGER_PENDING transactions can receive a ledger result.
+		// This prevents duplicate or out-of-order events from overwriting
+		// an existing transaction status.
+		if (transaction.getStatus() != TransactionStatus.LEDGER_PENDING) {
+			return;
+		}
+		if (event.status() == null) {
+			throw new IllegalArgumentException("Ledger event status cannot be null");
+		}
+
+		TransactionStatus newStatus = switch (event.status()) {
+		case "COMPLETED" -> TransactionStatus.COMPLETED;
+		case "REJECTED_INSUFFICIENT_FUNDS" -> TransactionStatus.INSUFFICIENT_FUNDS;
+		default -> throw new IllegalStateException("Unknown ledger status: " + event.status());
+		};
+
+		transaction.setStatus(newStatus);
+		transaction.setUpdatedAt(java.time.Instant.now());
+
+		transactionRepository.save(transaction);
 	}
 }
