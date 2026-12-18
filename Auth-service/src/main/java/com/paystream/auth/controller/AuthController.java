@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestHeader;
+import com.paystream.auth.dto.MerchantProfileResponse;
+import org.springframework.security.core.Authentication;
 
 import com.paystream.auth.dto.CustomerProfileRequest;
 import com.paystream.auth.dto.CustomerProfileResponse;
@@ -89,5 +91,12 @@ public class AuthController {
 			@Valid @RequestBody CustomerProfileRequest request) {
 
 		return authService.updateCustomerProfile(Long.valueOf(userId), request);
+	}
+
+	@GetMapping("/merchant/profile")
+	@PreAuthorize("hasRole('MERCHANT')")
+	public MerchantProfileResponse getMerchantProfile(Authentication authentication) {
+		Long userId = Long.valueOf(authentication.getName());
+		return authService.getMerchantProfile(userId);
 	}
 }

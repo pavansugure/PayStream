@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -22,9 +23,9 @@ public class MerchantProfileController {
 
 	@GetMapping
 	@PreAuthorize("hasRole('MERCHANT')")
-	public MerchantProfileResponse getMyProfile(@RequestHeader("X-User-Id") String userId) {
-
-		return authService.getMerchantProfile(Long.valueOf(userId));
+	public MerchantProfileResponse getMyProfile(Authentication authentication) {
+		Long userId = Long.valueOf(authentication.getName());
+		return authService.getMerchantProfile(userId);
 	}
 
 	@PutMapping

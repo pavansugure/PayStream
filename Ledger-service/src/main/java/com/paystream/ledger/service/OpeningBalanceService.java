@@ -34,7 +34,7 @@ public class OpeningBalanceService {
 	}
 
 	@Transactional
-	public void initializeCustomerBalance(Long customerId, BigDecimal amount, String currency) {
+	public void initializeCustomerBalance(Long customerId, BigDecimal amount, String currency, String reference) {
 
 		if (customerId == null || customerId <= 0) {
 			throw new IllegalArgumentException("Invalid customer ID");
@@ -48,7 +48,6 @@ public class OpeningBalanceService {
 			throw new IllegalArgumentException("Invalid currency");
 		}
 
-		String reference = "OPENING-BALANCE-CUSTOMER-" + customerId;
 		Instant now = Instant.now();
 
 		int claimed = processedEventRepository.claimEvent(reference, Timestamp.from(now));

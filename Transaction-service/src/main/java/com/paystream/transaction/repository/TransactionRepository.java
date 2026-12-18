@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.List;
 
 /**
  * Repository responsible for persistence operations on Transaction.
@@ -26,4 +27,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 	 * Used to prevent duplicate business transaction references.
 	 */
 	boolean existsByTransactionReference(String transactionReference);
+
+	List<Transaction> findTop10ByCustomerIdOrderByCreatedAtDesc(Long customerId);
 }

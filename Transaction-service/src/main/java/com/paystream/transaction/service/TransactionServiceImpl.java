@@ -1,7 +1,6 @@
 package com.paystream.transaction.service;
 
 import com.paystream.transaction.client.FraudClient;
-import com.paystream.transaction.client.MerchantValidationClient;
 import com.paystream.transaction.client.dto.FraudCheckRequest;
 import com.paystream.transaction.client.dto.FraudCheckResponse;
 import com.paystream.transaction.client.dto.MerchantStatusResponse;
@@ -20,29 +19,36 @@ import com.paystream.transaction.event.FraudCheckCompletedEvent;
 import com.paystream.transaction.event.LedgerUpdatedEvent;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
+import com.paystream.transaction.cache.MerchantStatusCacheService;
+import com.paystream.transaction.client.AuthClient;
+import com.paystream.transaction.client.dto.MerchantProfileResponse;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class TransactionServiceImpl implements TransactionService {
 
 	private final TransactionRepository transactionRepository;
-	private final MerchantValidationClient merchantValidationClient;
+	private final MerchantStatusCacheService merchantStatusCacheService;
 	private final FraudClient fraudClient;
 	private final TransactionEventPublisher transactionEventPublisher;
 	private final FraudCheckCompletedEventPublisher fraudCheckCompletedEventPublisher;
+	private final AuthClient authClient;
 
 	public TransactionServiceImpl(TransactionRepository transactionRepository,
-			MerchantValidationClient merchantValidationClient, FraudClient fraudClient,
+			MerchantStatusCacheService merchantStatusCacheService, FraudClient fraudClient,
 			TransactionEventPublisher transactionEventPublisher,
-			FraudCheckCompletedEventPublisher fraudCheckCompletedEventPublisher) {
+			FraudCheckCompletedEventPublisher fraudCheckCompletedEventPublisher, AuthClient authClient) {
 
 		this.transactionRepository = transactionRepository;
-		this.merchantValidationClient = merchantValidationClient;
+		this.merchantStatusCacheService = merchantStatusCacheService;
 		this.fraudClient = fraudClient;
 		this.transactionEventPublisher = transactionEventPublisher;
 		this.fraudCheckCompletedEventPublisher = fraudCheckCompletedEventPublisher;
+		this.authClient = authClient;
 	}
 
 	/**
@@ -56,7 +62,7 @@ public class TransactionServiceImpl implements TransactionService {
 
 		Long customerId = Long.valueOf(authentication.getName());
 
-		MerchantStatusResponse merchant = merchantValidationClient.getMerchantStatus(request.merchantId());
+		MerchantStatusResponse merchant = merchantStatusCacheService.getMerchantStatus(request.merchantId());
 
 		if (!merchant.verified()) {
 			throw new MerchantNotVerifiedException("Merchant is not verified");
@@ -118,21 +124,35 @@ public class TransactionServiceImpl implements TransactionService {
 		Transaction transaction = transactionRepository.findByTransactionReference(transactionReference)
 				.orElseThrow(() -> new IllegalArgumentException("Transaction not found"));
 
-		/*
-		 * The JWT "sub" claim contains the authenticated user's ID.
-		 *
-		 * We use the authenticated identity instead of accepting a customerId from the
-		 * request.
-		 */
-		Long customerId = Long.valueOf(authentication.getName());
+		boolean isCustomer = authentication.getAuthorities().stream()
+				.anyMatch(authority -> authority.getAuthority().equals("ROLE_CUSTOMER"));
 
-		/*
-		 * Ownership check:
-		 *
-		 * The customer can access the transaction only if the transaction belongs to
-		 * the authenticated customer.
-		 */
-		if (!transaction.getCustomerId().equals(customerId)) {
+		boolean isMerchant = authentication.getAuthorities().stream()
+				.anyMatch(authority -> authority.getAuthority().equals("ROLE_MERCHANT"));
+
+		// Customer ownership validation
+		if (isCustomer) {
+
+			Long customerId = Long.valueOf(authentication.getName());
+
+			if (!transaction.getCustomerId().equals(customerId)) {
+				throw new org.springframework.security.access.AccessDeniedException(
+						"You are not allowed to access this transaction");
+			}
+
+		}
+		// Merchant ownership validation
+		else if (isMerchant) {
+
+			MerchantProfileResponse merchantProfile = authClient.getMyMerchantProfile();
+
+			if (!transaction.getMerchantId().equals(merchantProfile.merchantId())) {
+				throw new org.springframework.security.access.AccessDeniedException(
+						"You are not allowed to access this transaction");
+			}
+
+		} else {
+
 			throw new org.springframework.security.access.AccessDeniedException(
 					"You are not allowed to access this transaction");
 		}
@@ -186,5 +206,15 @@ public class TransactionServiceImpl implements TransactionService {
 		transaction.setUpdatedAt(java.time.Instant.now());
 
 		transactionRepository.save(transaction);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<TransactionResponse> getRecentTransactions(Authentication authentication) {
+
+		Long customerId = Long.valueOf(authentication.getName());
+
+		return transactionRepository.findTop10ByCustomerIdOrderByCreatedAtDesc(customerId).stream()
+				.map(this::toResponse).collect(Collectors.toList());
 	}
 }

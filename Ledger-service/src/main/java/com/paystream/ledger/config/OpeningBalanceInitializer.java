@@ -27,12 +27,15 @@ public class OpeningBalanceInitializer implements ApplicationRunner {
 	@Value("${paystream.opening-balance.currency}")
 	private String currency;
 
+	@Value("${paystream.opening-balance.reference}")
+	private String reference;
+
 	public OpeningBalanceInitializer(OpeningBalanceService openingBalanceService) {
 		this.openingBalanceService = openingBalanceService;
 	}
 
 	@Override
 	public void run(ApplicationArguments args) {
-		openingBalanceService.initializeCustomerBalance(customerId, amount, currency);
+		openingBalanceService.initializeCustomerBalance(customerId, amount, currency, reference);
 	}
 }

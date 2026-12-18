@@ -1,0 +1,8 @@
+$kind: http-request
+url: http://localhost:8080/api/transactions/TXN-d617b657-7037-442b-b679-9cdcd7d0dbd1
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0f9l}}"
+order: 1000

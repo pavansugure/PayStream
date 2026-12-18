@@ -11,6 +11,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/transactions")
 public class TransactionController {
@@ -47,5 +49,12 @@ public class TransactionController {
 			Authentication authentication) {
 
 		return transactionService.getTransaction(transactionReference, authentication);
+	}
+
+	@GetMapping("/my/recent")
+	@PreAuthorize("hasRole('CUSTOMER')")
+	public List<TransactionResponse> getRecentTransactions(Authentication authentication) {
+
+		return transactionService.getRecentTransactions(authentication);
 	}
 }
