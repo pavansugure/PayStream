@@ -16,7 +16,7 @@ public class FraudCheckCompletedListener {
 		this.ledgerService = ledgerService;
 	}
 
-	@RabbitListener(queues = RabbitMQConfig.FRAUD_CHECK_COMPLETED_QUEUE)
+	@RabbitListener(queues = RabbitMQConfig.FRAUD_CHECK_COMPLETED_QUEUE, concurrency = "2")
 	public void handleFraudCheckCompleted(FraudCheckCompletedEvent event) {
 
 		ledgerService.processFraudCheckCompleted(event);
